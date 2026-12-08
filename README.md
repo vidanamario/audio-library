@@ -20,7 +20,7 @@ Next time, the app offers to reopen the same folder with one click.
 
 - **Library:** name, recording date, length and format for every file. Sort by date, name, length, last played, times played, file size or format. Search ignores accents.
 - **Player:** play/pause, previous/next, seek, volume and speed (0.75× to 2×). It plays the next recording automatically and stays visible while you browse.
-- **Tags:** make your own. Create, rename or delete tags at any time. A recording can have any number of tags and shows up in every matching list. Tag or untag with one click on the row, in the player, or with number keys.
+- **Tags:** make your own. Create, rename or delete tags at any time. A recording can have any number of tags and shows up in every matching list. Tag or untag with one click on the row, in the player, or with each tag's own shortcut key.
 - **Smart lists:** one per tag, plus Liked, Untagged, Recently played and All recordings. They update as you tag.
 - **Filters that combine:** liked, any set of tags, length range and date range. For example, liked recordings that also have a given tag.
 - **Custom playlists and renaming:** renaming changes the name shown in the app only.
@@ -33,13 +33,15 @@ Next time, the app offers to reopen the same folder with one click.
 | → / ← | Next / previous recording |
 | Shift + → / ← | Skip 10 s forward / back |
 | ↓ / ↑, Enter | Move selection, play it |
-| 1–9 | Toggle tag 1–9 on the selected recording |
+| Tag keys | Toggle that tag on the selected recording. New tags get 1–9 automatically. |
 | L | Like / unlike |
 | R | Rename |
 | ] / [ | Next / previous list in the sidebar |
 | / | Search |
 | M | Mute |
 | ? | All shortcuts |
+
+**Changing tag keys:** press `?` (or click a tag's key in the sidebar), click the key next to a tag, then press any letter, number or symbol. Backspace removes it, and Esc cancels. If another tag already uses that key, the key moves to the new tag. Keys the app already uses (Space, L, R, M, /, ?, [, ]) can't be assigned.
 
 ## Your files and data
 

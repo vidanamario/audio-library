@@ -150,8 +150,15 @@ body.nofolder .head,body.nofolder .list,body.nofolder .side-foot #rescan{display
 dialog{border:1px solid var(--line);border-radius:12px;padding:24px 28px;box-shadow:0 12px 40px rgba(0,0,0,.12);max-width:420px;width:90vw}
 dialog::backdrop{background:rgba(255,255,255,.6)}
 dialog h3{margin:0 0 12px;font-size:16px}
-dialog dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:13px}
-dialog dd{margin:0;color:var(--muted)}
+dialog dl{display:grid;grid-template-columns:140px 1fr;gap:6px 16px;margin:0;font-size:13px}
+dialog dd{margin:0;color:var(--muted);align-self:center}
+dialog h4{font-size:13px;font-weight:600;margin:18px 0 6px}
+.keys-hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+.keycap{font-size:12px;min-width:30px;height:24px;padding:0 8px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:#fff}
+.keycap:hover{border-color:var(--faint)}
+.keycap.unset{color:var(--faint)}
+.keycap.capturing{background:var(--black);border-color:var(--black);color:#fff}
+#tag-keys .none{grid-column:1/-1;font-size:12px}
 kbd{font:12px/1 inherit;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:2px 6px;background:#fff;color:var(--text);white-space:nowrap}
 
 .eq{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
@@ -255,13 +262,16 @@ kbd{font:12px/1 inherit;border:1px solid var(--line);border-bottom-width:2px;bor
 <div id="toast" role="status"></div>
 <dialog id="keys">
   <h3>Keyboard shortcuts</h3>
+  <h4>Tags</h4>
+  <p class="keys-hint">Pressing a tag's key adds or removes that tag on the selected recording. To change a key, click it and press a new one. Backspace removes it.</p>
+  <dl id="tag-keys"></dl>
+  <h4>Player and library</h4>
   <dl>
     <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
     <dt><kbd>→</kbd> <kbd>←</kbd></dt><dd>Next or previous recording</dd>
     <dt><kbd>Shift</kbd> + <kbd>→</kbd> <kbd>←</kbd></dt><dd>Skip forward or back 10 seconds</dd>
     <dt><kbd>↓</kbd> <kbd>↑</kbd></dt><dd>Move selection</dd>
     <dt><kbd>Enter</kbd></dt><dd>Play selected recording</dd>
-    <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Toggle tag 1–9 on the selected recording</dd>
     <dt><kbd>L</kbd></dt><dd>Like or unlike the selected recording</dd>
     <dt><kbd>R</kbd></dt><dd>Rename the selected recording</dd>
     <dt><kbd>]</kbd> <kbd>[</kbd></dt><dd>Next or previous list in the sidebar</dd>
@@ -331,6 +341,7 @@ function loadState() {
   try { S = JSON.parse(localStorage.getItem(LS_STATE)); } catch { S = null; }
   if (!S || !Array.isArray(S.tags) || typeof S.items !== 'object') S = structuredClone(DEFAULT_STATE);
   S.prefs = { ...DEFAULT_STATE.prefs, ...S.prefs }; S.playlists ||= [];
+  ensureKeys();
 }
 // IndexedDB holds only the folder handle, so the folder can be reopened with one click
 function kv(key, val) {
@@ -466,7 +477,7 @@ $('#backupinput').addEventListener('change', async e => {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.tags) || typeof d.items !== 'object' || !d.items) throw 0;
     if (!confirm(`Replace your current tags, likes and playlists with the backup "${f.name}"?`)) return;
-    S = d; S.prefs = { ...DEFAULT_STATE.prefs, ...S.prefs }; S.playlists ||= []; flush(); applyPrefs(); render(); toast('Backup restored');
+    S = d; S.prefs = { ...DEFAULT_STATE.prefs, ...S.prefs }; S.playlists ||= []; ensureKeys(); flush(); applyPrefs(); render(); toast('Backup restored');
   } catch { toast('That file is not a backup from this app'); }
 });
 
@@ -516,7 +527,7 @@ function pills(id, activeFirst) {
   const tags = it(id).tags, order = S.tags.map((t, i) => [t, i]);
   if (activeFirst) order.sort((a, b) => tags.includes(b[0].id) - tags.includes(a[0].id) || a[1] - b[1]); // applied tags never get clipped
   return order.map(([t, i]) => { const on = tags.includes(t.id);
-    return `<button class="pill ${on ? 'on' : 'off'}" data-tag="${t.id}" aria-pressed="${on}" title="${on ? 'Remove' : 'Add'} ${esc(t.name)}${i < 9 ? ` (${i + 1})` : ''}">${esc(t.name)}</button>`; }).join('');
+    return `<button class="pill ${on ? 'on' : 'off'}" data-tag="${t.id}" aria-pressed="${on}" title="${on ? 'Remove' : 'Add'} ${esc(t.name)}${t.key ? ` (${esc(keyLabel(t.key))})` : ''}">${esc(t.name)}</button>`; }).join('');
 }
 function heart(id) { const on = it(id).liked; return `<button class="iconbtn heart ${on ? 'on' : ''}" data-act="like" aria-pressed="${on}" aria-label="${on ? 'Unlike' : 'Like'}" title="${on ? 'Unlike' : 'Like'} (L)">${on ? I.heartOn : I.heart}</button>`; }
 
@@ -526,7 +537,7 @@ function renderSide() {
   $('#g-lib').innerHTML = nav({ type: 'all' }, 'All recordings', recs.length) + nav({ type: 'liked' }, 'Liked', base({ type: 'liked' }).length)
     + nav({ type: 'untagged' }, 'Untagged', base({ type: 'untagged' }).length) + nav({ type: 'recent' }, 'Recently played', base({ type: 'recent' }).length);
   const ops = kind => `<span class="ops"><button data-op="rename-${kind}" aria-label="Rename" title="Rename">${I.edit}</button><button data-op="del-${kind}" aria-label="Delete" title="Delete">${I.x}</button></span>`;
-  $('#g-tags').innerHTML = S.tags.map((t, i) => nav({ type: 'tag', id: t.id }, t.name, base({ type: 'tag', id: t.id }).length, ops('tag'), `<span class="k">${i < 9 ? i + 1 : ''}</span>`)).join('') || '<button class="empty-hint" data-new="tag">Create your first tag</button>';
+  $('#g-tags').innerHTML = S.tags.map((t, i) => nav({ type: 'tag', id: t.id }, t.name, base({ type: 'tag', id: t.id }).length, ops('tag'), `<span class="k" title="Shortcut key">${esc(keyLabel(t.key))}</span>`)).join('') || '<button class="empty-hint" data-new="tag">Create your first tag</button>';
   $('#g-pls').innerHTML = S.playlists.map(p => nav({ type: 'playlist', id: p.id }, p.name, base({ type: 'playlist', id: p.id }).length, ops('pl'))).join('') || '<div class="empty-hint">Add recordings from the ⋯ menu</div>';
 }
 
@@ -561,12 +572,12 @@ function renderMain() {
   const empty = $('#empty');
   empty.hidden = list.length > 0;
   if (!list.length) {
-    const tag = v.type === 'tag' && S.tags.findIndex(t => t.id === v.id);
+    const tk = v.type === 'tag' && S.tags.find(t => t.id === v.id)?.key;
     empty.innerHTML = filtersActive() ? '<p>No recordings match these filters.</p><button class="linkbtn" data-act="clear">Clear filters</button>'
       : v.type === 'liked' ? '<p>Recordings you like show up here. Click the heart or press L.</p>'
       : v.type === 'untagged' ? '<p>Every recording has at least one tag.</p>'
       : v.type === 'recent' ? '<p>Recordings you play show up here.</p>'
-      : v.type === 'tag' ? `<p>Nothing tagged ${esc(viewName(v))} yet. Select a recording and press ${tag < 9 ? tag + 1 : 'its tag button'}.</p>`
+      : v.type === 'tag' ? `<p>Nothing tagged ${esc(viewName(v))} yet. Select a recording and ${tk ? `press ${esc(keyLabel(tk))}` : 'click its tag button'}.</p>`
       : v.type === 'playlist' ? '<p>This playlist is empty. Use the ⋯ menu on any recording to add it.</p>' : '<p>No audio files found in this folder.</p>';
   }
   document.documentElement.style.setProperty('--headh', $('#head').offsetHeight + 'px');
@@ -656,7 +667,7 @@ function newNamed(kind) {
   const row = document.createElement('div'); row.className = 'nav';
   host.querySelector('.empty-hint')?.remove(); host.append(row);
   inlineEdit(row, '', name => {
-    if (name && !nameTaken(arr, name)) { const o = { id: uid(kind === 'tag' ? 't-' : 'p-'), name }; if (kind === 'pl') o.ids = []; arr.push(o); save(); toast(`Created ${name}`); }
+    if (name && !nameTaken(arr, name)) { const o = { id: uid(kind === 'tag' ? 't-' : 'p-'), name }; if (kind === 'pl') o.ids = []; else o.key = freeDigit(); arr.push(o); save(); toast(`Created ${name}`); }
     else if (name) toast(`${name} already exists`);
     render();
   });
@@ -739,6 +750,7 @@ $('#empty').addEventListener('click', e => { if (e.target.closest('[data-act=cle
 function setView(v) { S.prefs.view = v; save(); render(); $('#main').scrollTop = 0; }
 document.querySelector('aside').addEventListener('click', e => {
   if (e.target.closest('[data-new]')) return newNamed('tag');
+  if (e.target.closest('.k') && e.target.closest('.nav[data-type=tag]')) return openKeys(e.target.closest('.nav').dataset.id);
   const op = e.target.closest('[data-op]'), nav = e.target.closest('.nav[data-type]');
   if (op) { e.stopPropagation(); const [act, kind] = op.dataset.op.split('-'); return act === 'del' ? deleteNamed(kind, nav.dataset.id) : renameNamed(kind, nav.dataset.id, nav); }
   if (nav && !e.target.closest('input')) setView({ type: nav.dataset.type, ...(nav.dataset.id && { id: nav.dataset.id }) });
@@ -756,7 +768,7 @@ $('#change-folder').addEventListener('click', chooseFolder);
 $('#choose').addEventListener('click', chooseFolder);
 $('#export').addEventListener('click', exportBackup);
 $('#import').addEventListener('click', () => $('#backupinput').click());
-$('#show-keys').addEventListener('click', () => $('#keys').showModal());
+$('#show-keys').addEventListener('click', () => openKeys());
 $('#keys').addEventListener('click', e => { if (e.target === $('#keys')) $('#keys').close(); });
 
 $('#i-search').innerHTML = I.search; $('#i-fheart').innerHTML = I.heart;
@@ -780,15 +792,49 @@ function moveSel(d) {
   sel = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + d))].id;
   renderMain(); scrollToSel();
 }
+/* ---------- tag shortcut keys ---------- */
+const RESERVED = { ' ': 'play/pause', l: 'like', r: 'rename', m: 'mute', '/': 'search', '?': 'shortcuts', '[': 'previous list', ']': 'next list' };
+const keyLabel = k => k === ' ' ? 'Space' : (k || '').toUpperCase();
+function freeDigit() { for (let d = 1; d <= 9; d++) if (!S.tags.some(t => t.key === String(d))) return String(d); return ''; }
+function ensureKeys() { for (const t of S.tags) if (t.key === undefined) t.key = freeDigit(); } // older saves: keep 1–9 by position
+let capturing = null;
+function renderKeys() {
+  $('#tag-keys').innerHTML = S.tags.map(t => {
+    const c = capturing === t.id;
+    return `<dt><button class="keycap ${c ? 'capturing' : t.key ? '' : 'unset'}" data-keytag="${t.id}" aria-label="Shortcut for ${esc(t.name)}: ${t.key ? esc(keyLabel(t.key)) : 'none'}">${c ? 'Press a key' : t.key ? esc(keyLabel(t.key)) : 'Set key'}</button></dt><dd>${esc(t.name)}</dd>`;
+  }).join('') || '<dd class="none">Create a tag in the sidebar, then give it a key here.</dd>';
+  if (capturing) document.querySelector(`[data-keytag="${capturing}"]`)?.focus();
+}
+function openKeys(tagId = null) { capturing = tagId; renderKeys(); if (!$('#keys').open) $('#keys').showModal(); renderKeys(); }
+$('#tag-keys').addEventListener('click', e => { const b = e.target.closest('[data-keytag]'); if (!b) return; capturing = capturing === b.dataset.keytag ? null : b.dataset.keytag; renderKeys(); });
+$('#keys').addEventListener('close', () => { capturing = null; });
+function captureKey(e) {
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); e.stopPropagation();
+  const t = S.tags.find(x => x.id === capturing), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (e.key === 'Escape') { capturing = null; return renderKeys(); }
+  if (e.key === 'Backspace' || e.key === 'Delete') t.key = '';
+  else if (k.length !== 1 || RESERVED[k]) return toast(RESERVED[k] ? `${keyLabel(k)} is already used for ${RESERVED[k]}` : 'Use a letter, number or symbol key');
+  else {
+    const other = S.tags.find(x => x.key === k && x !== t);
+    if (other) { other.key = ''; toast(`${keyLabel(k)} moved from ${other.name} to ${t.name}`); }
+    t.key = k;
+  }
+  capturing = null; save(); render(); renderKeys();
+}
+
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
 
 document.addEventListener('keydown', e => {
+  if (capturing) return captureKey(e);
   const typing = !!e.target.matches?.('input:not([type=range]), select, textarea');
   if (e.key === 'Escape') { closeMenu(); if (typing) e.target.blur(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || $('#keys').open) return;
   const target = sel || cur, k = e.key;
-  if (k === ' ') { e.preventDefault(); togglePlay(); }
+  const tk = k.length === 1 && S.tags.find(t => t.key && t.key === k.toLowerCase());
+  if (tk) { if (target) { toggleTag(target, tk.id); toast(`${it(target).tags.includes(tk.id) ? 'Tagged' : 'Untagged'} ${tk.name}`); } }
+  else if (k === ' ') { e.preventDefault(); togglePlay(); }
   else if (k === 'ArrowRight' || k === 'ArrowLeft') {
     e.preventDefault();
     if (e.shiftKey) { if (cur) audio.currentTime = Math.max(0, audio.currentTime + (k === 'ArrowRight' ? 10 : -10)); }
@@ -796,12 +842,11 @@ document.addEventListener('keydown', e => {
   }
   else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); moveSel(k === 'ArrowDown' ? 1 : -1); }
   else if (k === 'Enter' && sel && !e.target.closest('button,.nav')) playFrom(sel);
-  else if (/^[1-9]$/.test(k) && target && S.tags[+k - 1]) { toggleTag(target, S.tags[+k - 1].id); toast(`${it(target).tags.includes(S.tags[+k - 1].id) ? 'Tagged' : 'Untagged'} ${S.tags[+k - 1].name}`); }
   else if (k.toLowerCase() === 'l' && target) toggleLike(target);
   else if ((k.toLowerCase() === 'r' || k === 'F2') && sel) { e.preventDefault(); renameRec(sel); }
   else if (k === '/') { e.preventDefault(); $('#q').focus(); }
   else if (k.toLowerCase() === 'm') toggleMute();
-  else if (k === '?') $('#keys').showModal();
+  else if (k === '?') openKeys();
   else if (k === ']' || k === '[') { const vs = views(), i = vs.findIndex(v => sameView(v, S.prefs.view)); setView(vs[(i + (k === ']' ? 1 : -1) + vs.length) % vs.length]); }
 });
 addEventListener('resize', () => document.documentElement.style.setProperty('--headh', $('#head').offsetHeight + 'px'));

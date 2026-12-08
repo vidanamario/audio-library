@@ -4,7 +4,9 @@ A minimal, black-and-white library and player for a folder of recordings. Open a
 
 ## Use it
 
-1. Download `index.html` (or clone this repo) and open it in Chrome or Edge.
+**Open it here: https://vidanamario.github.io/audio-library/**
+
+1. Open the link above in Chrome or Edge. To work offline, you can instead download `index.html` and open that.
 2. Click **Choose folder** and pick a folder of audio files. Subfolders are included.
 3. Start sorting.
 

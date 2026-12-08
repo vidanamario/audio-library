@@ -20,9 +20,9 @@ Next time, the app offers to reopen the same folder with one click.
 
 - **Library:** name, recording date, length and format for every file. Sort by date, name, length, last played, times played, file size or format. Search ignores accents.
 - **Player:** play/pause, previous/next, seek, volume and speed (0.75× to 2×). It plays the next recording automatically and stays visible while you browse.
-- **Tags:** starts with PM, Midnight and Solo. Create, rename or delete tags at any time. A recording can have any number of tags and shows up in every matching list. Tag or untag with one click on the row, in the player, or with number keys.
+- **Tags:** make your own. Create, rename or delete tags at any time. A recording can have any number of tags and shows up in every matching list. Tag or untag with one click on the row, in the player, or with number keys.
 - **Smart lists:** one per tag, plus Liked, Untagged, Recently played and All recordings. They update as you tag.
-- **Filters that combine:** liked, any set of tags, length range and date range. For example, liked recordings that are also tagged PM.
+- **Filters that combine:** liked, any set of tags, length range and date range. For example, liked recordings that also have a given tag.
 - **Custom playlists and renaming:** renaming changes the name shown in the app only.
 
 ## Keyboard

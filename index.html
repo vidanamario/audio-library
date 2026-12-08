@@ -42,6 +42,8 @@ aside{background:var(--side);border-right:1px solid var(--line);overflow:auto;pa
 .side-foot button{text-align:left;color:var(--muted);font-size:13px;padding:5px 10px;border-radius:6px}
 .side-foot button:hover{background:var(--hover);color:var(--text)}
 .empty-hint{color:var(--faint);font-size:12px;padding:2px 10px}
+button.empty-hint{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+button.empty-hint:hover{color:var(--text)}
 
 /* main */
 main{overflow:auto;min-width:0}
@@ -295,7 +297,7 @@ const I = {
 const EQ = '<span class="eq" aria-label="Playing"><i></i><i></i><i></i></span>';
 
 const DEFAULT_STATE = { version: 2,
-  tags: [{ id: 't-pm', name: 'PM' }, { id: 't-midnight', name: 'Midnight' }, { id: 't-solo', name: 'Solo' }],
+  tags: [],
   items: {}, playlists: [],
   prefs: { volume: 1, speed: 1, sort: 'date', dir: -1, view: { type: 'all' } } };
 const EMPTY = { tags: [], liked: false };
@@ -524,7 +526,7 @@ function renderSide() {
   $('#g-lib').innerHTML = nav({ type: 'all' }, 'All recordings', recs.length) + nav({ type: 'liked' }, 'Liked', base({ type: 'liked' }).length)
     + nav({ type: 'untagged' }, 'Untagged', base({ type: 'untagged' }).length) + nav({ type: 'recent' }, 'Recently played', base({ type: 'recent' }).length);
   const ops = kind => `<span class="ops"><button data-op="rename-${kind}" aria-label="Rename" title="Rename">${I.edit}</button><button data-op="del-${kind}" aria-label="Delete" title="Delete">${I.x}</button></span>`;
-  $('#g-tags').innerHTML = S.tags.map((t, i) => nav({ type: 'tag', id: t.id }, t.name, base({ type: 'tag', id: t.id }).length, ops('tag'), `<span class="k">${i < 9 ? i + 1 : ''}</span>`)).join('') || '<div class="empty-hint">No tags yet</div>';
+  $('#g-tags').innerHTML = S.tags.map((t, i) => nav({ type: 'tag', id: t.id }, t.name, base({ type: 'tag', id: t.id }).length, ops('tag'), `<span class="k">${i < 9 ? i + 1 : ''}</span>`)).join('') || '<button class="empty-hint" data-new="tag">Create your first tag</button>';
   $('#g-pls').innerHTML = S.playlists.map(p => nav({ type: 'playlist', id: p.id }, p.name, base({ type: 'playlist', id: p.id }).length, ops('pl'))).join('') || '<div class="empty-hint">Add recordings from the ⋯ menu</div>';
 }
 
@@ -736,6 +738,7 @@ $('#empty').addEventListener('click', e => { if (e.target.closest('[data-act=cle
 
 function setView(v) { S.prefs.view = v; save(); render(); $('#main').scrollTop = 0; }
 document.querySelector('aside').addEventListener('click', e => {
+  if (e.target.closest('[data-new]')) return newNamed('tag');
   const op = e.target.closest('[data-op]'), nav = e.target.closest('.nav[data-type]');
   if (op) { e.stopPropagation(); const [act, kind] = op.dataset.op.split('-'); return act === 'del' ? deleteNamed(kind, nav.dataset.id) : renameNamed(kind, nav.dataset.id, nav); }
   if (nav && !e.target.closest('input')) setView({ type: nav.dataset.type, ...(nav.dataset.id && { id: nav.dataset.id }) });
